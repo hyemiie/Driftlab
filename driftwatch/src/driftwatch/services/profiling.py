@@ -57,15 +57,44 @@ def _numeric_stats(s: pd.Series, n_rows: int) -> dict:
     }
 
 
+# def _categorical_stats(s: pd.Series, n_rows: int) -> dict:
+#     s = s.dropna()
+#     # 1.0 and 1 should be the same category now and in production
+#     if pdt.is_float_dtype(s) and len(s) and bool((s % 1 == 0).all()):
+#         s = s.astype("int64")
+#     labels = s.astype(str)
+#     count = len(labels)
+
+#     vc = labels.value_counts()
+#     top = vc.head(TOP_N)
+#     other = int(vc.iloc[TOP_N:].sum())
+
+#     return {
+#         "n_rows": n_rows,
+#         "count": count,
+#         "missing_rate": _rate(n_rows - count, n_rows),
+#         "n_distinct": int(len(vc)),
+#         "categories": [
+#             {"value": str(v), "count": int(c), "proportion": float(c / count)}
+#             for v, c in top.items()
+#         ],
+#         "other_count": other,
+#         "other_proportion": float(other / count) if count else 0.0,
+#     }
+
+
+
 def _categorical_stats(s: pd.Series, n_rows: int) -> dict:
     s = s.dropna()
-    # 1.0 and 1 should be the same category now and in production
+
+    # Keep category normalization identical in reference and window profiling.
     if pdt.is_float_dtype(s) and len(s) and bool((s % 1 == 0).all()):
         s = s.astype("int64")
+
     labels = s.astype(str)
     count = len(labels)
-
     vc = labels.value_counts()
+
     top = vc.head(TOP_N)
     other = int(vc.iloc[TOP_N:].sum())
 
@@ -80,6 +109,13 @@ def _categorical_stats(s: pd.Series, n_rows: int) -> dict:
         ],
         "other_count": other,
         "other_proportion": float(other / count) if count else 0.0,
+
+        # Required for exact alignment and unseen-category detection.
+        # Keep this separate from the top-N display summary.
+        "category_counts": {
+            str(value): int(category_count)
+            for value, category_count in vc.items()
+        },
     }
 
 

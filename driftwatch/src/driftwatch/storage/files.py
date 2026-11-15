@@ -31,3 +31,17 @@ def save_sample(project_id: UUID, df: pd.DataFrame) -> Path:
     path = _project_dir(project_id) / "reference_sample.parquet"
     df.sample(min(len(df), SAMPLE_SIZE), random_state=42).to_parquet(path, index=False)
     return path
+
+
+def load_sample(path: str | Path) -> pd.DataFrame:
+    """Load a previously saved Parquet sample."""
+    sample_path = Path(path)
+    if not sample_path.exists():
+        raise FileNotFoundError(f"No sample data at {sample_path}")
+    return pd.read_parquet(sample_path)
+
+
+def load_reference_sample(project_id: UUID) -> pd.DataFrame:
+    """Load the saved reference sample for a project."""
+    path = Path(settings.data_dir) / str(project_id) / "reference_sample.parquet"
+    return load_sample(path)

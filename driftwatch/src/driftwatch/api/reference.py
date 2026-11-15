@@ -37,7 +37,7 @@ def _validate_roles(columns: list[SchemaColumnUpdate], task_type: TaskType) -> N
     roles = Counter(c.role for c in columns)
 
     if roles[ColumnRole.target] != 1:
-        problems.append("Exactly one column must have role 'target'")
+        problems.append("Exactly one column must have role 'prediction'")
     for r in (ColumnRole.id, ColumnRole.time, ColumnRole.prediction):
         if roles[r] > 1:
             problems.append(f"At most one column can have role '{r.value}'")
@@ -56,6 +56,12 @@ def _validate_roles(columns: list[SchemaColumnUpdate], task_type: TaskType) -> N
             problems.append(f"Time column '{c.name}' must have dtype 'datetime'")
         if c.role == ColumnRole.id and c.dtype != ColumnDtype.id:
             problems.append(f"ID column '{c.name}' must have dtype 'id'")
+        if c.role == ColumnRole.prediction:
+            if c.dtype != expected_target:
+                problems.append(
+            f"Prediction '{c.name}' must be {expected_target.value} "
+            f"for a {task_type.value} project"
+        )
 
     if problems:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, detail=problems)
