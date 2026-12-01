@@ -50,6 +50,7 @@ from driftwatch.services.windowing import (
     assign_windows,
     window_end_for,
 )
+from driftwatch.services.drift.engine import score_and_persist_window
 
 router = APIRouter(prefix="/projects/{project_id}", tags=["batches"])
 
@@ -121,6 +122,7 @@ def upload_batch(
     response: Response,
     file: UploadFile = File(...),
     window_size: str | None = Query(default=None),
+    reference_window_id: UUID | None = Query(default=None),
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
@@ -403,6 +405,12 @@ def upload_batch(
 
         if project.window_size is None:
             project.window_size = requested_window_size
+
+        for window_id in per_window:
+            score_and_persist_window(
+                db, window_id, reference_window_id=reference_window_id,
+                schema_findings=warnings,
+            )
 
         db.commit()
 

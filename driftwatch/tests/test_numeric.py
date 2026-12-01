@@ -10,7 +10,7 @@ from scipy.stats import (
     wasserstein_distance,
 )
 
-from driftwatch.services.drift.numeric import (
+from driftwatch.driftwatch.services.drift.numeric import (
     MIN_SAMPLE_PER_BIN,
     WASSERSTEIN_MIN_SAMPLE,
     ks_from_histogram,
@@ -18,7 +18,7 @@ from driftwatch.services.drift.numeric import (
     wasserstein,
 )
 
-from driftwatch.services.drift.types import Score
+from driftwatch.driftwatch.services.drift.types import Score
 
 
 # ================================================================

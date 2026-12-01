@@ -88,7 +88,9 @@ class PredictionIn(BaseModel):
     model_version: str | None = Field(None, max_length=100)
     inputs: dict[str, Any] = Field(default_factory=dict, description="Feature name -> scalar value.")
     prediction: float | str | bool
-    prediction_score: float | None = Field(None, description="Predicted probability/confidence, if any.")
+    prediction_score: float | None = Field(
+        None, description="For binary AUC, probability/score for the configured positive class."
+    )
 
 
 class PredictLogRequest(BaseModel):
@@ -179,11 +181,13 @@ class WindowMetrics(BaseModel):
     rmse: float | None = None
     bias: float | None = None        # mean(prediction - label); positive = over-predicting
     r2: float | None = None
+    mape_percent: float | None = None
     # classification
     accuracy: float | None = None
     macro_precision: float | None = None
     macro_recall: float | None = None
     macro_f1: float | None = None
+    auc: float | None = None
     per_class: list[ClassMetrics] | None = None
     confusion: dict[str, dict[str, int]] | None = None  # confusion[actual][predicted]
 
@@ -193,3 +197,9 @@ class PerformanceResponse(BaseModel):
     window_size: str
     min_labels: int
     windows: list[WindowMetrics]
+
+
+class PerformanceBaselineRequest(BaseModel):
+    window_ids: list[UUID] = Field(min_length=1, max_length=100)
+    positive_label: str | None = Field(default=None, max_length=200)
+    model_version: str | None = Field(default=None, max_length=100)

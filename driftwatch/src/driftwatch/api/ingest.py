@@ -36,6 +36,10 @@ class _Reject(Exception):
     pass
 
 
+class ReferenceProfileChanged(Exception):
+    pass
+
+
 def _coerce_value(value: Any, task: str, name: str = "prediction") -> tuple[float | None, str | None]:
     """Shared by predictions and labels. Returns (numeric, categorical); exactly one is set."""
     if task == "regression":
@@ -102,6 +106,11 @@ def _summary_findings(summary: WindowSummary, extra_inputs: dict[str, int]) -> l
                                           f"categories (e.g. {names})."))
     if extra_inputs:
         names = ", ".join(sorted(extra_inputs)[:10])
+        for name, count in sorted(extra_inputs.items()):
+            out.append(FindingOut(
+                code="new_column", severity="warning", count=count,
+                message=f"Input '{name}' is not in the reference schema and was ignored.",
+            ))
         out.append(FindingOut(code="unexpected_inputs", severity="info", count=sum(extra_inputs.values()),
                               message=f"Inputs not in the reference were ignored: {names}."))
     return out
@@ -114,6 +123,7 @@ def ingest_predictions(
     reference: Mapping[str, ColumnRef],
     items: Sequence[PredictionIn],
     *,
+    reference_profile_id: uuid.UUID | None = None,
     window_size: str = "day",
     now: datetime | None = None,
 ) -> PredictLogResponse:
@@ -161,12 +171,20 @@ def ingest_predictions(
             session.execute(
                 pg_insert(Window).values([
                     dict(id=uuid.uuid4(), project_id=project_id, window_size=window_size, window_start=s,
-                         window_end=window_end_for(pd.Timestamp(s), window_size).to_pydatetime(), n_rows=0)
+                         window_end=window_end_for(pd.Timestamp(s), window_size).to_pydatetime(), n_rows=0,
+                         reference_profile_id=reference_profile_id)
                     for s in starts
                 ]).on_conflict_do_nothing(index_elements=["project_id", "window_size", "window_start"]))
-            win_id = {w.window_start: w.id for w in session.execute(
+            existing_windows = session.execute(
                 select(Window).where(Window.project_id == project_id, Window.window_size == window_size,
-                                     Window.window_start.in_(starts))).scalars()}
+                                     Window.window_start.in_(starts)).order_by(Window.id).with_for_update()
+            ).scalars().all()
+            win_id = {w.window_start: w.id for w in existing_windows}
+            for window in existing_windows:
+                if reference_profile_id is not None:
+                    if window.reference_profile_id not in (None, reference_profile_id):
+                        raise ReferenceProfileChanged
+                    window.reference_profile_id = reference_profile_id
 
             # Lock every window this batch touches, in id order, BEFORE inserting rows. Inserting
             # first would take FOR KEY SHARE locks through the foreign key, and two requests would

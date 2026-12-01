@@ -144,7 +144,7 @@ class ReferenceProfile(Base):
         index=True,
     )
     n_rows: Mapped[int] = mapped_column(Integer, nullable=False)
-    sample_path: Mapped[str] = mapped_column(String(500), nullable=False)
+    sample_path: Mapped[str | None] = mapped_column(String(500), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
@@ -310,3 +310,73 @@ class ApiKey(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now())
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class DriftResult(Base):
+    __tablename__ = "drift_results"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    project_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True)
+    window_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("windows.id", ondelete="CASCADE"), nullable=False, index=True)
+    column_name: Mapped[str] = mapped_column(String(255), nullable=False)
+    metric: Mapped[str] = mapped_column(String(50), nullable=False)
+    scope: Mapped[str] = mapped_column(String(20), nullable=False)
+    reference_key: Mapped[str] = mapped_column(String(64), nullable=False)
+    reference_kind: Mapped[str] = mapped_column(String(20), nullable=False)
+    reference_profile_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("reference_profiles.id", ondelete="CASCADE"), nullable=False)
+    reference_window_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("windows.id", ondelete="SET NULL"))
+    value: Mapped[float] = mapped_column(Float, nullable=False)
+    p_value: Mapped[float | None] = mapped_column(Float)
+    adjusted_p_value: Mapped[float | None] = mapped_column(Float)
+    severity: Mapped[str] = mapped_column(String(24), nullable=False)
+    n_reference: Mapped[int] = mapped_column(Integer, nullable=False)
+    n_current: Mapped[int] = mapped_column(Integer, nullable=False)
+    details: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+    __table_args__ = (UniqueConstraint("window_id", "column_name", "metric", "scope", "reference_key",
+                                       name="uq_drift_result_window_metric_reference"),)
+
+
+class PerformanceBaseline(Base):
+    __tablename__ = "performance_baselines"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    project_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, unique=True)
+    task_type: Mapped[str] = mapped_column(String(24), nullable=False)
+    metrics: Mapped[dict] = mapped_column(JSONB, nullable=False)
+    window_ids: Mapped[list] = mapped_column(JSONB, nullable=False)
+    n_labeled: Mapped[int] = mapped_column(Integer, nullable=False)
+    positive_label: Mapped[str | None] = mapped_column(String(200))
+    model_version: Mapped[str | None] = mapped_column(String(100))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
+
+
+class MonitoringDecision(Base):
+    __tablename__ = "monitoring_decisions"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    project_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True)
+    window_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("windows.id", ondelete="CASCADE"), nullable=False)
+    status: Mapped[str] = mapped_column(String(20), nullable=False)
+    consecutive_drift_windows: Mapped[int] = mapped_column(Integer, nullable=False)
+    reason: Mapped[str] = mapped_column(String(1000), nullable=False)
+    retraining_recommended: Mapped[bool] = mapped_column(nullable=False, default=False)
+    metrics: Mapped[dict] = mapped_column(JSONB, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+    __table_args__ = (UniqueConstraint("project_id", "window_id", name="uq_monitor_decision_project_window"),)
+
+
+class AlertEvent(Base):
+    __tablename__ = "alert_events"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    project_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True)
+    decision_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("monitoring_decisions.id", ondelete="CASCADE"), nullable=False)
+    status: Mapped[str] = mapped_column(String(20), nullable=False)
+    delivery_status: Mapped[str] = mapped_column(String(20), nullable=False)
+    detail: Mapped[str | None] = mapped_column(String(1000))
+    payload: Mapped[dict] = mapped_column(JSONB, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)

@@ -1,3 +1,5 @@
+from typing import Optional
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy import select
@@ -14,13 +16,13 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 
 
 @router.post("/signup", response_model=UserRead, status_code=status.HTTP_201_CREATED)
-def signup(payload: UserCreate, db: Session = Depends(get_db)):
+def signup(payload: UserCreate, db: Session = Depends(get_db), name = Optional[str]):
     email = payload.email.lower()
 
     if db.scalar(select(User).where(User.email == email)):
         raise HTTPException(status.HTTP_409_CONFLICT, "Email already registered")
 
-    user = User(email=email, hashed_password=hash_password(payload.password))
+    user = User(email=email, hashed_password=hash_password(payload.password), name =  name)
     db.add(user)
     try:
         db.commit()
@@ -46,6 +48,7 @@ def login(
             "Incorrect email or password",
             headers={"WWW-Authenticate": "Bearer"},
         )
+    print("login successful")
 
     return Token(access_token=create_access_token(str(user.id)))
 

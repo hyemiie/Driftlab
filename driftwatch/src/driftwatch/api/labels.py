@@ -17,7 +17,7 @@ from sqlalchemy import bindparam, select, update
 from sqlalchemy.orm import Session
 
 from .ingest import _coerce_value, _Reject
-from .models import PredictionRow
+from driftwatch.db.models import PredictionRow
 from .schemas import FindingOut, LabelIn, LabelResult, LabelsResponse
 
 

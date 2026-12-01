@@ -3,7 +3,7 @@
 #     window_start_for,)
 import pandas as pd
 import pytest
-from driftwatch.services.windowing import  (assign_windows, window_end_for,
+from driftwatch.driftwatch.services.windowing import  (assign_windows, window_end_for,
     window_start_for,)
 
 
